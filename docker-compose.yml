@@ -1,0 +1,82 @@
+version: "3.8"
+
+services:
+  # Redis for job status tracking
+  redis:
+    image: redis:7-alpine
+    container_name: json-to-pptx-redis
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # RabbitMQ for job queuing
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: json-to-pptx-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: password
+      RABBITMQ_DEFAULT_VHOST: /
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Node.js API Server
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: json-to-pptx-server
+    environment:
+      - PORT=3000
+      - RABBITMQ_URL=amqp://admin:password@rabbitmq:5672
+      - REDIS_URL=redis://redis:6379
+      - NODE_ENV=production
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./server/output:/app/output
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Python Worker
+  worker:
+    build:
+      context: ./converter
+      dockerfile: Dockerfile
+    environment:
+      - RABBITMQ_URL=amqp://admin:password@rabbitmq:5672
+    volumes:
+      - ./server/output:/app/output
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+    driver: local
+  rabbitmq_data:
+    driver: local
+
+networks:
+  default:
+    driver: bridge

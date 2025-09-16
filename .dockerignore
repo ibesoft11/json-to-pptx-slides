@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Logs
+*.log
+logs/
+
+# Runtime files
+output/
+jobs/
+*.pid
+
+# Documentation
+README.md
+task.md
+
+# Docker files (not needed inside containers)
+Dockerfile
+docker-compose.yml
+.dockerignore
